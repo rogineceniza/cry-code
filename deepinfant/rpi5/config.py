@@ -2,6 +2,11 @@
 PhilCry — Single source of truth for all parameters
 ====================================================
 
+What this file does
+-------------------
+Holds every shared setting (audio shape, class names, training phases, paths, Pi deployment
+knobs) in one ``CONFIG`` dictionary used by all other ``cnn14`` modules and mirrored on the Pi.
+
 Configure **this file first**. It feeds ``cnn14/`` training/export and is copied to
 ``rpi5/config.py`` for Pi inference — keep one coherent set of values here.
 
@@ -20,13 +25,31 @@ Configure **this file first**. It feeds ``cnn14/`` training/export and is copied
 After edits that affect the Pi, copy this file (``export.py`` full deploy) or sync ``rpi5/config.py``.
 """
 
+# All training/inference constants live in CONFIG below. Keys are read by name across
+# cnn14/*.py and mirrored in rpi5/config.py — changing spec_shape or n_samples requires
+# re-aligning preprocess.py, spectrogram.py, and re-exporting ONNX.
+
 import os
 
 # Project root is one level up from cnn14/
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# ---------------------------------------------------------------------------
+# CONFIG — one big dictionary of knobs (like a settings screen in an app).
+#
+# You do **not** need to understand every line to use the project. In simple terms:
+#   • Numbers under “Audio / spectrogram” describe the 5-second clip and its “picture”.
+#   • “Model” says how many cry types exist and their names.
+#   • “Training” says how long each learning stage runs and how fast it learns.
+#   • “Splits” says what percent of clips go to train vs validation vs test.
+#   • “Augmentation” says how much we mess with clips during training only.
+#   • “Deployment & Pi” is mostly for the Raspberry Pi: screen, microphone, thresholds.
+#   • “Paths” tells Python where folders live on disk.
+# ---------------------------------------------------------------------------
+
 CONFIG = {
     # ── Audio ──────────────────────────────────────────────────────────
+    # How many sound samples per second, how many seconds per clip, etc.
     'sample_rate':        16000,
     'clip_duration':      5.0,
     'n_samples':          80000,    # 16000 * 5
@@ -36,6 +59,7 @@ CONFIG = {
     'audio_stop_between_windows': True,
 
     # ── Spectrogram ───────────────────────────────────────────────────
+    # How we turn the waveform into a heat-map image (FFT size, mel bands, picture size).
     'n_fft':              1024,
     'hop_length':         512,
     'n_mels':             128,
@@ -44,6 +68,7 @@ CONFIG = {
     'spec_shape':         (128, 155, 1),
 
     # ── Model ─────────────────────────────────────────────────────────
+    # Brain size + the five output categories (names must match your data folders).
     'n_classes':          5,
     'embed_dim':          2048,
     'head_hidden':        128,
@@ -57,6 +82,7 @@ CONFIG = {
     },
 
     # ── Training ──────────────────────────────────────────────────────
+    # Phase 1/2/3 learning rates, how many passes, when to stop early, Filipino tuning options.
     'batch_size':         32,
     'seed':               42,
     'phase1_lr':          1e-3,
@@ -68,7 +94,7 @@ CONFIG = {
     # Phase 3: Filipino-first (deployment). Conservative LR; checkpoint = Filipino val macro-F1.
     # (Large LR / zero donate-replay can swing Donate behaviour or destabilise fine-tuning.)
     'phase3_lr':          2e-5,
-    'phase3_epochs':      36,
+    'phase3_epochs':      40,
     'phase3_patience':    12,
     'lr_reduce_patience': 5,
     'lr_reduce_factor':   0.5,
@@ -77,7 +103,7 @@ CONFIG = {
     'phase3_balanced_sampler': True,
     # Phase 3: ``num_draws_per_epoch ≈ multiplier × Filipino train rows`` (capped below).
     # Lower multiplier → fewer batches per epoch → faster wall-clock (less training per epoch).
-    'phase3_epoch_size_multiplier': 1.0,
+    'phase3_epoch_size_multiplier': 6.0,
     'phase3_max_samples_per_epoch': 8192,
     # Small Donate replay limits catastrophic forgetting; keep default unless you accept Donate regress.
     'phase3_donate_replay_ratio': 0.12,
@@ -95,8 +121,9 @@ CONFIG = {
     'phase3_checkpoint_metric': 'macro_f1',
 
     # ── Loss: per-class scale on inverse-freq CE (smote_embeddings / train phases that use weighted CE)
+    # How much extra “punishment” for missing rare cry types (multipliers on top of auto weights).
     'loss_class_weight_multipliers': {
-        'hungry':      1.22,
+        'hungry':      1.0,
         'sleepy':      1.0,
         'burping':     1.0,
         'discomfort':  1.0,
@@ -104,11 +131,13 @@ CONFIG = {
     },
 
     # ── Donate stratified split (dataset.py); must sum to 1.0 ───────────────────────
+    # 75% learn, 10% tune while learning, 15% final exam — see dataset.py.
     'split_donate_train_ratio': 0.75,
     'split_donate_val_ratio':   0.10,
     'split_donate_test_ratio':  0.15,
 
     # ── Online augmentation (augment.py) — stochastic; never used on val/test ────
+    # Random distortions during training (probabilities and strengths).
     'aug_default_bg_noise_prob': 0.40,
     'aug_phase3_bg_noise_prob':  0.60,
     'aug_time_shift_prob':           0.40,
@@ -127,9 +156,11 @@ CONFIG = {
     'aug_bg_noise_snr_db_max':      20.0,
 
     # ── ONNX export (export.py) ───────────────────────────────────────────────────
+    # File format version for the portable model shipped to the Pi.
     'onnx_opset_version': 17,
 
     # ── Deployment ────────────────────────────────────────────────────
+    # Everything below is mainly for the live device: LCD, mic chain, “how sure must we be”, priors.
     'deploy_f1_threshold':    0.78,
     # ONNX: below this → 'uncertain'. Training/eval uses stricter sanity; Pi field tuning can go lower.
     'confidence_threshold':   0.30,
@@ -155,7 +186,7 @@ CONFIG = {
     'lcd_listen_meter_lcd_display_repeat': 2,
     # RPi TFT splash before listening (seconds); display.show_splash — copied to rpi5/.
     'splash_duration_seconds': 3.0,
-    # ── ILI9341 TFT (BCM) — Pi runtime config; keep LCD keys aligned with ``cnn14/config.py`` where shared.
+    # ── ILI9341 TFT (BCM) — keep in sync with ``deepinfant/rpi5/config.py`` (deploy copy).
     # SPI0 (port 0 / dev 0): MOSI=10 · SCLK=11. Try swapping gpio_dc/gpio_rst if image is nonsense (common vendor flip).
     # Reserve BCM18–20 for I2S mic — do not steal for TFT BL.
     'ili9341_spi_port': 0,
@@ -297,6 +328,7 @@ CONFIG = {
     # on the boot device — configure journald or StandardOutput= if you need null.
 
     # ── Paths (relative to project root) ──────────────────────────────
+    # Where raw audio, processed clips, weights, and exports live on your computer.
     'project_root':           _PROJECT_ROOT,
     'raw_donate_dir':         os.path.join(_PROJECT_ROOT, 'data', 'raw', 'donate_a_cry'),
     # Filipino recordings (nested Google Drive–style folders OK; see preprocess.discover_labeled_wav_paths)

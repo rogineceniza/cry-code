@@ -45,7 +45,12 @@ def main() -> None:
     df.to_csv(mp, index=False)
 
     # Print how many clips ended up in each cry category.
-    print(df.groupby("label_name").size().to_string())
+    if df.empty:
+        print("\n  [WARN] No Filipino clips found or processed.")
+        print(f"  Expected WAV files in subfolders under: {raw}")
+        print("  Filipino data is optional — training will skip Phase 3 fine-tuning.")
+    else:
+        print(df.groupby("label_name").size().to_string())
     print(f"\nTotal: {len(df)}")
     print(f"Wrote: {mp}")
 

@@ -290,6 +290,8 @@ def preprocess_dataset(raw_dir: str, out_dir: str) -> pd.DataFrame:
         print(f"  Excluded {len(excluded)} files → {excluded_path}")
 
     df = pd.DataFrame(records)
+    if df.empty:
+        df = pd.DataFrame(columns=['filepath', 'label', 'label_name'])
     print(f"\n  ✓ Preprocessed {len(df)} files total")
     return df
 
@@ -307,6 +309,13 @@ if __name__ == '__main__':
     print()
 
     df = preprocess_dataset(raw_dir, out_dir)
+
+    if df.empty:
+        print("\n  [ERROR] No valid audio files were found or processed.")
+        print(f"  Expected WAV files in subfolders under: {raw_dir}")
+        print("  Required folder names: hungry, sleepy, burping, discomfort, belly_pain")
+        print("  Please add your cry audio data and try again.")
+        sys.exit(1)
 
     print(f"\nClass distribution:")
     print(df.groupby('label_name').size().to_string())

@@ -1,0 +1,365 @@
+{
+  "timestamp": "2026-05-11T10:33:18.601404",
+  "metric": "macro_f1",
+  "best_trial": {
+    "trial": 3,
+    "params": {
+      "phase3_lr": 5e-05,
+      "phase3_donate_replay_ratio": 0.0,
+      "dropout": 0.2,
+      "phase3_epoch_size_multiplier": 3.0,
+      "aug_phase3_bg_noise_prob": 0.7,
+      "phase3_epochs": 20,
+      "loss_class_weight_multipliers": {
+        "hungry": 1.0,
+        "sleepy": 1.0,
+        "burping": 1.0,
+        "discomfort": 2.5,
+        "belly_pain": 1.0
+      }
+    },
+    "score": 0.9355627022067701,
+    "accuracy": 0.9423076923076923,
+    "weighted_f1": 0.9428788300887389,
+    "macro_f1": 0.9355627022067701,
+    "f1_per_class": {
+      "hungry": 0.9491525423728814,
+      "sleepy": 0.8148148148148148,
+      "burping": 1.0,
+      "discomfort": 0.9538461538461539,
+      "belly_pain": 0.96
+    },
+    "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_003"
+  },
+  "all_trials": [
+    {
+      "trial": 1,
+      "params": {
+        "phase3_lr": 2e-05,
+        "phase3_donate_replay_ratio": 0.0,
+        "dropout": 0.3,
+        "phase3_epoch_size_multiplier": 6.0,
+        "aug_phase3_bg_noise_prob": 0.4,
+        "phase3_epochs": 20,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.2,
+          "sleepy": 0.5,
+          "burping": 1.2,
+          "discomfort": 2.0,
+          "belly_pain": 1.2
+        }
+      },
+      "score": 0.9010277777777776,
+      "accuracy": 0.9038461538461539,
+      "weighted_f1": 0.9020018696581196,
+      "macro_f1": 0.9010277777777776,
+      "f1_per_class": {
+        "hungry": 0.90625,
+        "sleepy": 0.75,
+        "burping": 1.0,
+        "discomfort": 0.8888888888888888,
+        "belly_pain": 0.96
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_001"
+    },
+    {
+      "trial": 2,
+      "params": {
+        "phase3_lr": 2e-05,
+        "phase3_donate_replay_ratio": 0.12,
+        "dropout": 0.3,
+        "phase3_epoch_size_multiplier": 6.0,
+        "aug_phase3_bg_noise_prob": 0.4,
+        "phase3_epochs": 30,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.2,
+          "sleepy": 0.5,
+          "burping": 1.2,
+          "discomfort": 2.0,
+          "belly_pain": 1.2
+        }
+      },
+      "score": 0.9107042842215257,
+      "accuracy": 0.9230769230769231,
+      "weighted_f1": 0.9200289365806609,
+      "macro_f1": 0.9107042842215257,
+      "f1_per_class": {
+        "hungry": 0.9393939393939394,
+        "sleepy": 0.8181818181818182,
+        "burping": 0.896551724137931,
+        "discomfort": 0.9393939393939394,
+        "belly_pain": 0.96
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_002"
+    },
+    {
+      "trial": 3,
+      "params": {
+        "phase3_lr": 5e-05,
+        "phase3_donate_replay_ratio": 0.0,
+        "dropout": 0.2,
+        "phase3_epoch_size_multiplier": 3.0,
+        "aug_phase3_bg_noise_prob": 0.7,
+        "phase3_epochs": 20,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.0,
+          "sleepy": 1.0,
+          "burping": 1.0,
+          "discomfort": 2.5,
+          "belly_pain": 1.0
+        }
+      },
+      "score": 0.9355627022067701,
+      "accuracy": 0.9423076923076923,
+      "weighted_f1": 0.9428788300887389,
+      "macro_f1": 0.9355627022067701,
+      "f1_per_class": {
+        "hungry": 0.9491525423728814,
+        "sleepy": 0.8148148148148148,
+        "burping": 1.0,
+        "discomfort": 0.9538461538461539,
+        "belly_pain": 0.96
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_003"
+    },
+    {
+      "trial": 4,
+      "params": {
+        "phase3_lr": 2e-05,
+        "phase3_donate_replay_ratio": 0.12,
+        "dropout": 0.5,
+        "phase3_epoch_size_multiplier": 6.0,
+        "aug_phase3_bg_noise_prob": 0.4,
+        "phase3_epochs": 30,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.2,
+          "sleepy": 0.5,
+          "burping": 1.2,
+          "discomfort": 2.0,
+          "belly_pain": 1.2
+        }
+      },
+      "score": 0.9105671936758893,
+      "accuracy": 0.9230769230769231,
+      "weighted_f1": 0.9206764657444005,
+      "macro_f1": 0.9105671936758893,
+      "f1_per_class": {
+        "hungry": 0.9375,
+        "sleepy": 0.782608695652174,
+        "burping": 0.9333333333333333,
+        "discomfort": 0.9393939393939394,
+        "belly_pain": 0.96
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_004"
+    },
+    {
+      "trial": 5,
+      "params": {
+        "phase3_lr": 5e-05,
+        "phase3_donate_replay_ratio": 0.2,
+        "dropout": 0.5,
+        "phase3_epoch_size_multiplier": 3.0,
+        "aug_phase3_bg_noise_prob": 0.7,
+        "phase3_epochs": 20,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.0,
+          "sleepy": 1.0,
+          "burping": 1.0,
+          "discomfort": 2.5,
+          "belly_pain": 1.0
+        }
+      },
+      "score": 0.7905063662500733,
+      "accuracy": 0.8076923076923077,
+      "weighted_f1": 0.8058812776732156,
+      "macro_f1": 0.7905063662500733,
+      "f1_per_class": {
+        "hungry": 0.7719298245614035,
+        "sleepy": 0.6666666666666666,
+        "burping": 0.7692307692307693,
+        "discomfort": 0.8985507246376812,
+        "belly_pain": 0.8461538461538461
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_005"
+    },
+    {
+      "trial": 6,
+      "params": {
+        "phase3_lr": 2e-05,
+        "phase3_donate_replay_ratio": 0.2,
+        "dropout": 0.2,
+        "phase3_epoch_size_multiplier": 3.0,
+        "aug_phase3_bg_noise_prob": 0.7,
+        "phase3_epochs": 30,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.0,
+          "sleepy": 1.0,
+          "burping": 1.0,
+          "discomfort": 2.5,
+          "belly_pain": 1.0
+        }
+      },
+      "score": 0.7546300233341975,
+      "accuracy": 0.7692307692307693,
+      "weighted_f1": 0.7625063321433557,
+      "macro_f1": 0.7546300233341975,
+      "f1_per_class": {
+        "hungry": 0.7017543859649122,
+        "sleepy": 0.6666666666666666,
+        "burping": 0.72,
+        "discomfort": 0.8571428571428571,
+        "belly_pain": 0.8275862068965517
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_006"
+    },
+    {
+      "trial": 7,
+      "params": {
+        "phase3_lr": 5e-05,
+        "phase3_donate_replay_ratio": 0.2,
+        "dropout": 0.2,
+        "phase3_epoch_size_multiplier": 6.0,
+        "aug_phase3_bg_noise_prob": 0.7,
+        "phase3_epochs": 20,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.0,
+          "sleepy": 1.0,
+          "burping": 1.0,
+          "discomfort": 2.5,
+          "belly_pain": 1.0
+        }
+      },
+      "score": 0.8722797202797203,
+      "accuracy": 0.8942307692307693,
+      "weighted_f1": 0.889736417428725,
+      "macro_f1": 0.8722797202797203,
+      "f1_per_class": {
+        "hungry": 0.9090909090909091,
+        "sleepy": 0.7692307692307693,
+        "burping": 0.7692307692307693,
+        "discomfort": 0.9538461538461539,
+        "belly_pain": 0.96
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_007"
+    },
+    {
+      "trial": 8,
+      "params": {
+        "phase3_lr": 5e-05,
+        "phase3_donate_replay_ratio": 0.2,
+        "dropout": 0.2,
+        "phase3_epoch_size_multiplier": 6.0,
+        "aug_phase3_bg_noise_prob": 0.7,
+        "phase3_epochs": 20,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.2,
+          "sleepy": 0.5,
+          "burping": 1.2,
+          "discomfort": 2.0,
+          "belly_pain": 1.2
+        }
+      },
+      "score": 0.8685993265993266,
+      "accuracy": 0.8846153846153846,
+      "weighted_f1": 0.8808660321160322,
+      "macro_f1": 0.8685993265993266,
+      "f1_per_class": {
+        "hungry": 0.8787878787878788,
+        "sleepy": 0.75,
+        "burping": 0.8148148148148148,
+        "discomfort": 0.9393939393939394,
+        "belly_pain": 0.96
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_008"
+    },
+    {
+      "trial": 9,
+      "params": {
+        "phase3_lr": 5e-05,
+        "phase3_donate_replay_ratio": 0.2,
+        "dropout": 0.5,
+        "phase3_epoch_size_multiplier": 6.0,
+        "aug_phase3_bg_noise_prob": 0.7,
+        "phase3_epochs": 20,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.0,
+          "sleepy": 1.0,
+          "burping": 1.0,
+          "discomfort": 2.5,
+          "belly_pain": 1.0
+        }
+      },
+      "score": 0.8626504329004329,
+      "accuracy": 0.8846153846153846,
+      "weighted_f1": 0.8797760572760572,
+      "macro_f1": 0.8626504329004329,
+      "f1_per_class": {
+        "hungry": 0.8787878787878788,
+        "sleepy": 0.7857142857142857,
+        "burping": 0.72,
+        "discomfort": 0.96875,
+        "belly_pain": 0.96
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_009"
+    },
+    {
+      "trial": 10,
+      "params": {
+        "phase3_lr": 5e-05,
+        "phase3_donate_replay_ratio": 0.12,
+        "dropout": 0.5,
+        "phase3_epoch_size_multiplier": 3.0,
+        "aug_phase3_bg_noise_prob": 0.4,
+        "phase3_epochs": 20,
+        "loss_class_weight_multipliers": {
+          "hungry": 1.2,
+          "sleepy": 0.5,
+          "burping": 1.2,
+          "discomfort": 2.0,
+          "belly_pain": 1.2
+        }
+      },
+      "score": 0.9046436781609195,
+      "accuracy": 0.9134615384615384,
+      "weighted_f1": 0.9107049272566514,
+      "macro_f1": 0.9046436781609195,
+      "f1_per_class": {
+        "hungry": 0.9393939393939394,
+        "sleepy": 0.8181818181818182,
+        "burping": 0.896551724137931,
+        "discomfort": 0.9090909090909091,
+        "belly_pain": 0.96
+      },
+      "checkpoint_dir": "/home/rogerceniza/projects/cry-code/deepinfant/checkpoints/trial_010"
+    }
+  ],
+  "search_space": {
+    "phase3_lr": [
+      1e-05,
+      2e-05,
+      5e-05
+    ],
+    "phase3_donate_replay_ratio": [
+      0.0,
+      0.12,
+      0.2
+    ],
+    "dropout": [
+      0.2,
+      0.3,
+      0.5
+    ],
+    "phase3_epoch_size_multiplier": [
+      3.0,
+      6.0
+    ],
+    "aug_phase3_bg_noise_prob": [
+      0.4,
+      0.7
+    ],
+    "phase3_epochs": [
+      20,
+      30
+    ]
+  }
+}

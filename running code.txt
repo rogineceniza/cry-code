@@ -18,7 +18,7 @@ Pi bring-up:     deepinfant/rpi5/host_setup/README.md
 Runs: preprocess → rebuild Filipino manifest → dataset → SMOTE → train →
 evaluate → evaluate_domain_age → export (copies ONNX & friends into rpi5/).
 
-cd "/home/rogineceniza/Music/Cry Code/deepinfant"
+cd "//home/rogerceniza/projects/cry-code/deepinfant"
 source .venv/bin/activate
 python run_pipeline.py
 

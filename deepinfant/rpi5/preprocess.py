@@ -1,7 +1,28 @@
 """
-PhilCry — 9-Step Audio Preprocessing Pipeline
-Standardises every raw WAV file into an identical (80,000,) float32 numpy array.
-This exact file is also deployed to the RPi5 — do NOT have two versions.
+PhilCry — from messy recorder files to a **standard 5-second clip** every script can use.
+
+What this file does
+-------------------
+Scans raw ``.wav`` folders, cleans and pads/truncates each recording to one standard tensor, saves
+per-clip ``.npy`` files plus ``manifest.csv`` — the starting point for training and evaluation.
+
+In plain English
+----------------
+Microphones save sound as a .wav file. The math model, though, wants **exactly** the same
+layout for every example: 5 seconds long, one channel, 16,000 dots per second, numbers
+between -1 and 1. This file is the “factory” that cleans and resizes each recording.
+
+Why folder names matter
+-----------------------
+We guess the cry label from the **first folder** under your data folder: e.g. ``hungry/my_clip.wav``.
+If the folder name doesn’t match the expected words, that file is skipped.
+
+Outputs
+-------
+  • Many small ``.npy`` files (one cleaned clip each), sorted into subfolders by cry type.
+  • ``manifest.csv`` — a spreadsheet listing clip path + label for downstream steps.
+
+The Raspberry Pi uses a **copy** of this logic — keep them identical after export.
 """
 
 import hashlib
@@ -15,32 +36,38 @@ import librosa
 import soundfile as sf
 import noisereduce as nr
 
-# Ensure sibling imports resolve when run as a script from cnn14/ or copied into rpi5/
+# When this file is executed as ``python preprocess.py`` or imported from rpi5/, Python
+# must find config.py next to this file — prepend this directory to sys.path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config import CONFIG
 
 
 def _normalize_folder_token(name: str) -> str:
-    """Lowercase + strip; drop spaces, hyphens, underscores for loose folder matching."""
+    """Collapse folder spelling variants: lower case, strip spaces/dashes/underscores."""
     return ''.join(c for c in name.strip().lower() if c not in ' -_')
 
 
-# First path segment under raw_dir (e.g. Google Drive export folder) → CONFIG label key.
-# Normalized segment must start with one of these prefixes (longest match first).
+# Maps the *first* path component under raw_dir (e.g. "Hungry_clips") to CONFIG['label_map'] keys.
+# Order matters: longer/more specific prefixes should not be needed here; first match wins per top folder.
 _CLASS_PREFIX_ORDER = [
     ('bellypain', 'belly_pain'),
     ('discomfort', 'discomfort'),
     ('burping', 'burping'),
     ('hungry', 'hungry'),
     ('sleepy', 'sleepy'),
-    ('tired', 'sleepy'),
+    ('tired', 'sleepy'),  # synonym for sleepy class
 ]
 
 
 def _class_from_relpath(raw_dir: str, filepath: str) -> str | None:
+    """
+    Given a WAV path under raw_dir, read the top-level folder name and map it to a class string.
+    Returns None if the layout does not match (file skipped later).
+    """
     rel = os.path.relpath(filepath, raw_dir)
     parts = rel.split(os.sep)
     if len(parts) < 2:
+        # Need at least <class_folder>/<file.wav>
         return None
     top = _normalize_folder_token(parts[0])
     for prefix, class_name in _CLASS_PREFIX_ORDER:
@@ -51,9 +78,11 @@ def _class_from_relpath(raw_dir: str, filepath: str) -> str | None:
 
 def discover_labeled_wav_paths(raw_dir: str) -> list[tuple[str, str]]:
     """
-    Find all .wav under raw_dir and assign class from the top-level folder under
-    raw_dir (flat donate_a_cry: hungry/file.wav, or nested: Hungry-export-id/.../file.wav).
-    Returns sorted list of (absolute_path, class_name).
+    Scan raw_dir recursively for .wav files with recognizable class folders.
+
+    Returns
+    -------
+    Sorted list of (absolute_wav_path, class_name) for all accepted files.
     """
     if not os.path.isdir(raw_dir):
         return []
@@ -74,7 +103,10 @@ def discover_labeled_wav_paths(raw_dir: str) -> list[tuple[str, str]]:
 
 
 def _estimate_snr(y):
-    """Estimate SNR in dB using RMS of signal vs noise floor."""
+    """
+    crude SNR in dB: overall RMS vs RMS of quietest 10% of short-time frames.
+    Used only to decide whether to run spectral noise reduction.
+    """
     rms_signal = np.sqrt(np.mean(y ** 2))
     # Estimate noise from the quietest 10% of frames
     frame_len = 1024
@@ -91,13 +123,25 @@ def _estimate_snr(y):
 
 def preprocess_file(filepath: str) -> np.ndarray | None:
     """
-    9-step preprocessing pipeline.
-    Returns (80000,) float32 array or None if file fails QC.
+    Convert one WAV file to model input waveform or reject it.
+
+    Steps (must stay aligned with training / ONNX / Pi):
+      1. Read header + load audio
+      2. Mono + resample to CONFIG sample_rate
+      3. Optional denoise if SNR is low
+      4. Trim silence
+      5. Pad/center-crop to exactly CONFIG['n_samples']
+      6. Peak-normalize and float32 clip
+
+    Returns
+    -------
+    (n_samples,) float32 or None if QC failed.
     """
     sr_target = CONFIG['sample_rate']       # 16000
     n_samples = CONFIG['n_samples']          # 80000
 
     # ── Step 1: Inspect & validate ────────────────────────────────────
+    # Make sure the file is readable audio and not absurdly short, long, or low quality.
     try:
         info = sf.info(filepath)
     except Exception as e:
@@ -114,7 +158,7 @@ def preprocess_file(filepath: str) -> np.ndarray | None:
         warnings.warn(f"Sample rate {native_sr} < 8000: {filepath}")
         return None
 
-    # Load audio
+    # Full-decoding load (librosa); sr=None keeps native rate until we resample.
     try:
         y, sr = librosa.load(filepath, sr=None, mono=False)
     except Exception as e:
@@ -126,45 +170,53 @@ def preprocess_file(filepath: str) -> np.ndarray | None:
         return None
 
     # ── Step 2: Mono conversion ───────────────────────────────────────
+    # If stereo, collapse to one channel (average ears) so math stays simple.
     if y.ndim > 1:
         y = librosa.to_mono(y)
 
     # ── Step 3: Resample → 16,000 Hz ─────────────────────────────────
+    # Different recorders use different “density” of samples; we retime everything to one standard.
     if sr != sr_target:
         y = librosa.resample(y, orig_sr=sr, target_sr=sr_target, res_type='kaiser_best')
         sr = sr_target
 
     # ── Step 4: Noise reduction ───────────────────────────────────────
+    # If the clip sounds staticky vs quiet, run a gentle cleanup (optional heuristic).
     snr = _estimate_snr(y)
     if snr <= 30.0:
         y = nr.reduce_noise(y=y, sr=sr, prop_decrease=0.8, stationary=True)
 
     # ── Step 5: Silence trimming ──────────────────────────────────────
+    # Chomp long quiet edges so the cry sits more in the middle of the window.
     y_trimmed, _ = librosa.effects.trim(y, top_db=40)
     y = y_trimmed
 
     # ── Step 6: Post-trim quality check ───────────────────────────────
+    # If trimming killed almost everything, throw the clip away — nothing left to learn from.
     post_trim_duration = len(y) / sr
     if post_trim_duration < 0.5:
         warnings.warn(f"Post-trim duration {post_trim_duration:.2f}s < 0.5s: {filepath}")
         return None
 
     # ── Step 7: Duration normalise → exactly 5.0 s / 80,000 samples ──
+    # Pad with silence (baby stopped early) or crop center (baby kept crying a long time).
     if len(y) < n_samples:
-        # Symmetric zero-pad
+        # Symmetric zero-pad (quiet cry shorter than 5 s)
         pad_total = n_samples - len(y)
         pad_left = pad_total // 2
         pad_right = pad_total - pad_left
         y = np.pad(y, (pad_left, pad_right), mode='constant', constant_values=0)
     elif len(y) > n_samples:
-        # Centre-extract
+        # Centre crop (long recording — keep middle 5 s)
         start = (len(y) - n_samples) // 2
         y = y[start:start + n_samples]
 
     # ── Step 8: Peak amplitude normalisation ──────────────────────────
+    # Make the loudest moment touch “full scale” so quiet and loud homes look similar to the model.
     y = y / (np.max(np.abs(y)) + 1e-8)
 
     # ── Step 9: Cast float32, clip [−1.0, 1.0] ───────────────────────
+    # Final safety so numbers always stay in the range neural code expects.
     y = np.clip(y.astype(np.float32), -1.0, 1.0)
 
     assert y.shape == (n_samples,), f"Expected shape ({n_samples},), got {y.shape}"
@@ -175,10 +227,12 @@ def preprocess_file(filepath: str) -> np.ndarray | None:
 
 def preprocess_dataset(raw_dir: str, out_dir: str) -> pd.DataFrame:
     """
-    Discover .wav under raw_dir (flat class dirs or nested Drive-style exports).
-    Save each processed array as out_dir/class_name/<unique>.npy
-    Return dataframe: columns = [filepath, label, label_name]
-    Also writes excluded_files.csv in out_dir.
+    Batch version: every labeled WAV under raw_dir → .npy on disk + table row.
+
+    Produces
+    --------
+    DataFrame columns: filepath (to .npy), label (int), label_name (str).
+    Side effect: excluded_files.csv lists QC failures for auditing.
     """
     label_map = CONFIG['label_map']
     assignments = discover_labeled_wav_paths(raw_dir)
@@ -194,14 +248,17 @@ def preprocess_dataset(raw_dir: str, out_dir: str) -> pd.DataFrame:
     excluded = []
 
     for filepath, class_name in assignments:
+        # Output layout: out_dir/<class_name>/<unique>.npy
         out_class_dir = os.path.join(out_dir, class_name)
         os.makedirs(out_class_dir, exist_ok=True)
 
+        # Filename from relative path — sanitize characters for cross-platform paths.
         rel = os.path.relpath(filepath, raw_dir)
         safe_base = ''.join(
             ch if ch.isalnum() or ch in '.-_' else '_' for ch in rel
         )
         if len(safe_base) > 200:
+            # Avoid huge paths — short hash + original basename
             digest = hashlib.sha256(filepath.encode()).hexdigest()[:12]
             safe_base = digest + '_' + os.path.splitext(os.path.basename(filepath))[0]
         npy_name = os.path.splitext(safe_base)[0] + '.npy'
@@ -233,6 +290,8 @@ def preprocess_dataset(raw_dir: str, out_dir: str) -> pd.DataFrame:
         print(f"  Excluded {len(excluded)} files → {excluded_path}")
 
     df = pd.DataFrame(records)
+    if df.empty:
+        df = pd.DataFrame(columns=['filepath', 'label', 'label_name'])
     print(f"\n  ✓ Preprocessed {len(df)} files total")
     return df
 
@@ -251,11 +310,18 @@ if __name__ == '__main__':
 
     df = preprocess_dataset(raw_dir, out_dir)
 
+    if df.empty:
+        print("\n  [ERROR] No valid audio files were found or processed.")
+        print(f"  Expected WAV files in subfolders under: {raw_dir}")
+        print("  Required folder names: hungry, sleepy, burping, discomfort, belly_pain")
+        print("  Please add your cry audio data and try again.")
+        sys.exit(1)
+
     print(f"\nClass distribution:")
     print(df.groupby('label_name').size().to_string())
     print(f"\nTotal: {len(df)} preprocessed samples")
 
-    # Save manifest
+    # Manifest drives dataset.py stratified splits.
     manifest_path = os.path.join(out_dir, 'manifest.csv')
     df.to_csv(manifest_path, index=False)
     print(f"Manifest saved: {manifest_path}")

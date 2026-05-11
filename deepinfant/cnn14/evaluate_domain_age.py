@@ -148,7 +148,11 @@ def _infer_age_months_from_paths(df: pd.DataFrame) -> pd.DataFrame:
 def _load_csv(path: str) -> pd.DataFrame:
     if not os.path.isfile(path):
         raise FileNotFoundError(path)
-    df = pd.read_csv(path)
+    # Handle empty CSV (no data rows, possibly just headers or completely empty)
+    try:
+        df = pd.read_csv(path)
+    except pd.errors.EmptyDataError:
+        df = pd.DataFrame(columns=["filepath", "label", "label_name"])
     required = {"filepath", "label", "label_name"}
     missing = required - set(df.columns)
     if missing:
@@ -176,6 +180,16 @@ def collect_predictions(
     model.eval()
     ys, preds, prob_list, emb_list = [], [], [], []
 
+    if df.empty:
+        n_classes = CONFIG.get("n_classes", 5)
+        return PredictionBatch(
+            y_true=np.array([], dtype=np.int64),
+            y_pred=np.array([], dtype=np.int64),
+            probs=np.zeros((0, n_classes), dtype=np.float32),
+            embeddings=np.zeros((0, CONFIG.get("embed_dim", 2048)), dtype=np.float32),
+            domain=domain,
+        )
+
     with torch.no_grad():
         for _, row in df.iterrows():
             waveform = np.load(row["filepath"])
@@ -200,21 +214,42 @@ def collect_predictions(
 
 
 def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
+    n_classes = CONFIG["n_classes"]
+    label_names = [LABEL_NAMES[i] for i in range(n_classes)]
+    
+    # Handle empty arrays gracefully
+    if len(y_true) == 0:
+        return {
+            "accuracy": 0.0,
+            "macro_f1": 0.0,
+            "weighted_f1": 0.0,
+            "per_class": {
+                label_names[i]: {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "support": 0,
+                }
+                for i in range(n_classes)
+            },
+            "confusion_matrix": [[0] * n_classes for _ in range(n_classes)],
+            "pred_distribution": {name: 0 for name in label_names},
+        }
+    
     macro_f1 = f1_score(y_true, y_pred, average="macro", zero_division=0)
     weighted_f1 = f1_score(y_true, y_pred, average="weighted", zero_division=0)
     acc = accuracy_score(y_true, y_pred)
     prec, rec, f1_pc, sup = precision_recall_fscore_support(
         y_true,
         y_pred,
-        labels=list(range(CONFIG["n_classes"])),
+        labels=list(range(n_classes)),
         zero_division=0,
     )
     cm = confusion_matrix(
-        y_true, y_pred, labels=list(range(CONFIG["n_classes"]))
+        y_true, y_pred, labels=list(range(n_classes))
     )
-    label_names = [LABEL_NAMES[i] for i in range(CONFIG["n_classes"])]
     pred_distribution = {
-        label_names[j]: int(np.sum(y_pred == j)) for j in range(CONFIG["n_classes"])
+        label_names[j]: int(np.sum(y_pred == j)) for j in range(n_classes)
     }
     return {
         "accuracy": float(acc),
@@ -231,13 +266,25 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
 
 def prediction_behavior_table(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
     """Normalized prediction patterns (rows = true class, cols = predicted)."""
+    n_classes = CONFIG["n_classes"]
+    label_names = [LABEL_NAMES[i] for i in range(n_classes)]
+    
+    # Handle empty arrays gracefully
+    if len(y_true) == 0:
+        zeros = [[0] * n_classes for _ in range(n_classes)]
+        return {
+            "rows_true_class": label_names,
+            "columns_predicted": label_names,
+            "counts": zeros,
+            "row_normalized": zeros,
+        }
+    
     cm = confusion_matrix(
-        y_true, y_pred, labels=list(range(CONFIG["n_classes"]))
+        y_true, y_pred, labels=list(range(n_classes))
     ).astype(np.float64)
     row_sums = cm.sum(axis=1, keepdims=True)
     row_sums[row_sums == 0] = 1.0
     norm = cm / row_sums
-    label_names = [LABEL_NAMES[i] for i in range(CONFIG["n_classes"])]
     return {
         "rows_true_class": label_names,
         "columns_predicted": label_names,
@@ -486,12 +533,16 @@ def run_study(
     base_pb = collect_predictions(model, base, device, domain="baseline")
     fil_pb = collect_predictions(model, fil, device, domain="filipino")
 
-    fil_pre_df = pd.read_csv(filipino_csv)
-    pre_age_count = (
-        int(fil_pre_df["age_months"].notna().sum())
-        if "age_months" in fil_pre_df.columns
-        else 0
-    )
+    # Handle empty Filipino CSV gracefully
+    try:
+        fil_pre_df = pd.read_csv(filipino_csv)
+        pre_age_count = (
+            int(fil_pre_df["age_months"].notna().sum())
+            if "age_months" in fil_pre_df.columns
+            else 0
+        )
+    except pd.errors.EmptyDataError:
+        pre_age_count = 0
     post_age_count = int(fil["age_months"].notna().sum())
 
     report: dict[str, Any] = {
